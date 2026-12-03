@@ -36,15 +36,16 @@ describe('When using user messages', () => {
       .then(() => server.close());
   });
 
-  it('creates a message and marks messages read', () => {
+  it('creates messages with per-message correlation IDs and marks messages read', () => {
     const message = "John to Jane's room";
     userMessages.setUpSuccessfulMock(api.client, { message });
     const context = api.customer('SYNC')
       .realTime()
-      .userMessages({ platformType: 2, correlationId: 'example-correlation-id' })
+      .userMessages({ platformType: 2 })
       .forRoom('/1/SYNC/room_messages/397');
 
-    return context.sendWithMetadata(message)
-      .then(({ message: created }) => context.markMessagesRead([created.id]));
+    return context.send(message, { correlationId: 'message-1' })
+      .then(() => context.send(message, { correlationId: 'message-2' }))
+      .then(created => context.markMessagesRead([created.id]));
   });
 });
