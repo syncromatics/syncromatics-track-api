@@ -10,14 +10,13 @@ class UserMessagesRealTimeContext extends RealTimeContext {
   /**
    * @param {RealTimeClient} realTimeClient Pre-configured instance of RealTimeClient.
    * @param {string} customerCode The customer code to query for updates.
-   * @param {Object} [options={}] Options for creating and sending User Messages.
+   * @param {Object} [options={}] Options for creating User Messages.
    * @param {number} [options.platformType] Platform creating messages: 1 Mobile or 2 Web.
    */
   constructor(realTimeClient, customerCode, options = {}) {
     super(realTimeClient, 'ROOM_MESSAGES', customerCode);
     this.filters = { rooms: [] };
     this.platformType = options.platformType;
-
     if (this.platformType !== undefined && ![1, 2].includes(this.platformType)) {
       throw new Error('platformType must be either 1 (Mobile) or 2 (Web).');
     }
@@ -49,9 +48,11 @@ class UserMessagesRealTimeContext extends RealTimeContext {
   /**
    * Sends a new message to the single room selected with forRoom().
    * @param {string} message Text of the message to send.
-   * @returns {Promise} If successful, the server's newly-created message.
+   * @param {Object} [options={}] Options for sending the message.
+   * @param {string} [options.correlationId] Optional correlation ID header for this message.
+   * @returns {Promise<Object>} If successful, the server's newly-created message.
    */
-  send(message) {
+  send(message, options = {}) {
     if (this.filters.rooms.length !== 1) {
       return Promise.reject(new Error('You must call forRoom before sending a message.'));
     }
@@ -74,7 +75,11 @@ class UserMessagesRealTimeContext extends RealTimeContext {
       },
     );
 
-    return this.realTimeClient.client.post(uri)
+    const headers = options.correlationId === undefined
+      ? {}
+      : { 'X-Correlation-ID': options.correlationId };
+
+    return this.realTimeClient.client.post(uri, { headers })
       .then(response => response.json());
   }
 

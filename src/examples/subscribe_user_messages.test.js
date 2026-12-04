@@ -36,7 +36,7 @@ describe('When using user messages', () => {
       .then(() => server.close());
   });
 
-  it('creates a message and marks messages read', () => {
+  it('creates messages with per-message correlation IDs and marks messages read', () => {
     const message = "John to Jane's room";
     userMessages.setUpSuccessfulMock(api.client, { message });
     const context = api.customer('SYNC')
@@ -44,7 +44,8 @@ describe('When using user messages', () => {
       .userMessages({ platformType: 2 })
       .forRoom('/1/SYNC/room_messages/397');
 
-    return context.send(message)
+    return context.send(message, { correlationId: 'message-1' })
+      .then(() => context.send(message, { correlationId: 'message-2' }))
       .then(created => context.markMessagesRead([created.id]));
   });
 });

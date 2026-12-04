@@ -120,7 +120,7 @@ class RealTimeContextFactory {
 
   /**
    * Creates a context for subscribing to User Messages updates.
-   * @param {Object} [options={}] Options for creating and sending User Messages.
+   * @param {Object} [options={}] Options for creating User Messages.
    * @param {number} [options.platformType] Platform creating messages: 1 Mobile or 2 Web.
    * @returns {UserMessagesRealTimeContext} The newly created context.
    */
