@@ -129,10 +129,9 @@ class PatternsContext extends PagedContext {
   }
 
   /**
-   * Loads complete pattern data for route editing: geometry, stored stops, metadata
-   * and eligibility fields.
+   * Loads pattern metadata and ordered vertices with embedded stop details for route editing.
    * Vertices use ordered point-record coordinates, without decoding an encoded polyline.
-   * Control points are marked on vertices; stops' waypoint_order indexes into vertices.
+   * A vertex with stop_id is a real stop; other vertices describe only the shape.
    * @param {number} patternId Plain pattern ID
    * @returns {Promise<Pattern>} Complete editor pattern, preserving snake_case fields
    */
@@ -159,7 +158,8 @@ class PatternsContext extends PagedContext {
   /**
    * Updates an existing pattern, preserving its ID. Send the complete editor state.
    * Retain association_id on retained vertices; it is distinct from the shared stop_id.
-   * The server rechecks eligibility. Reload editor data after a successful save.
+   * The server validates the supported pattern type, direction and stored references.
+   * Reload editor data after a successful save.
    * @param {number} patternId Plain pattern ID
    * @param {Object} payload Complete save body: name, parent_id/create_route, direction, vertices
    * @returns {Promise<Object>} Saved pattern_id and parent_id; does not automatically reload

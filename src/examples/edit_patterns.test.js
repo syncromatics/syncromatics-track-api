@@ -32,17 +32,13 @@ describe('When using the Sync route editor v2 endpoints', () => {
     is_deleted: false,
     created_adhoc: false,
     vertices: [
-      { ...payload.vertices[0], association_id: 501 },
-      payload.vertices[1],
+      { ...payload.vertices[0], association_id: 501, name: 'Airport', stop_order: 0,
+        is_timepoint: true, distance_along_line: 0 },
+      { ...payload.vertices[1], is_control_point: false, association_id: 600,
+        distance_along_line: 30 },
       { latitude: 34.053, longitude: -118.244, is_control_point: true,
-        stop_id: 102, association_id: 502 },
-    ],
-    // V2 uses ordered record coordinates; waypoint_order indexes the same vertices.
-    stops: [
-      { stop_id: 101, association_id: 501, latitude: 34.0522, longitude: -118.2437,
-        waypoint_order: 0 },
-      { stop_id: 102, association_id: 502, latitude: 34.053, longitude: -118.244,
-        waypoint_order: 2 },
+        stop_id: 102, association_id: 502, name: 'Library', stop_order: 1,
+        is_timepoint: false, distance_along_line: 100 },
     ],
   };
 
@@ -82,7 +78,7 @@ describe('When using the Sync route editor v2 endpoints', () => {
       .then(page => page.list[0].id.should.equal(43));
   });
 
-  it('loads full-precision ordered vertices without an encoded polyline', () => {
+  it('preserves the ordered vertices and embedded stop metadata', () => {
     const vertices = editorData.vertices.map(vertex => ({ ...vertex }));
     vertices[1].latitude = 34.052500123;
     fetchMock.get(editorUrl, { ...editorData, vertices });
@@ -90,6 +86,7 @@ describe('When using the Sync route editor v2 endpoints', () => {
       .then((pattern) => {
         pattern.vertices.should.deep.equal(vertices);
         Object.prototype.hasOwnProperty.call(pattern, 'encoded_polyline').should.equal(false);
+        Object.prototype.hasOwnProperty.call(pattern, 'stops').should.equal(false);
       });
   });
 
@@ -118,7 +115,6 @@ describe('When using the Sync route editor v2 endpoints', () => {
       })
       .then((pattern) => {
         pattern.vertices.should.deep.equal(editorData.vertices);
-        pattern.stops.should.deep.equal(editorData.stops);
         pattern.pattern_type.should.equal(1);
 
         editedPayload = {
@@ -126,7 +122,12 @@ describe('When using the Sync route editor v2 endpoints', () => {
           parent_id: pattern.parent_id,
           direction: pattern.direction,
           // Send complete geometry, retaining is_control_point, stop_id and association_id.
-          vertices: pattern.vertices,
+          vertices: pattern.vertices.map(vertex => ({
+            latitude: vertex.latitude, longitude: vertex.longitude,
+            is_control_point: vertex.is_control_point,
+            association_id: vertex.association_id,
+            ...(vertex.stop_id == null ? {} : { stop_id: vertex.stop_id }),
+          })),
         };
         return patterns.updatePattern(pattern.pattern_id, editedPayload);
       })
@@ -136,7 +137,7 @@ describe('When using the Sync route editor v2 endpoints', () => {
       })
       .then((sent) => {
         sent.should.deep.equal(editedPayload);
-        currentEditorData = { ...editorData, ...editedPayload };
+        currentEditorData = { ...editorData, name: editedPayload.name };
         return patterns.getPatternForEditor(saved.pattern_id);
       })
       .then((pattern) => {
@@ -167,7 +168,7 @@ describe('When using the Sync route editor v2 endpoints', () => {
   });
 
   it('exposes validation messages and field details when creating a pattern', () => {
-    const body = { error_message: 'Invalid route editor request', details: { name: ['Required'] } };
+    const body = { error_message: 'Invalid route editor request', details: { name: 'Required' } };
     fetchMock.post(createUrl, { status: 400, body });
 
     return api
@@ -184,9 +185,9 @@ describe('When using the Sync route editor v2 endpoints', () => {
       });
   });
 
-  it('exposes save conflicts when a pattern becomes ineligible', () => {
+  it('exposes conflicts when a removed stop is referenced by schedule history', () => {
     fetchMock.put(updateUrl, {
-      status: 409, body: { error_message: 'Pattern now has a schedule', details: ['Cannot edit'] },
+      status: 409, body: { error_message: 'A removed stop is referenced by schedule history.', details: { vertices: 'Referenced stop cannot be removed' } },
     });
 
     return api
@@ -197,8 +198,8 @@ describe('When using the Sync route editor v2 endpoints', () => {
       .then((error) => {
         error.should.be.instanceof(EditorErrorResponse);
         error.status.should.equal(409);
-        error.message.should.equal('Pattern now has a schedule');
-        error.details.should.deep.equal(['Cannot edit']);
+        error.message.should.equal('A removed stop is referenced by schedule history.');
+        error.details.should.deep.equal({ vertices: 'Referenced stop cannot be removed' });
       });
   });
 
