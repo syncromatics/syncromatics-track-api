@@ -49,9 +49,9 @@ describe('When using the Sync route editor v2 endpoints', () => {
   });
   afterEach(fetchMock.restore);
 
-  it('selects base routes with filters preserved across pagination', () => {
+  it('selects eligible base routes across pages in route editor mode', () => {
     const params = {
-      page: 1, per_page: 20, pattern_types: '1,4', include_empty: true,
+      page: 1, per_page: 20, for_route_editor: true,
       q: 'Downtown', sort: 'name asc',
     };
     const nextUrl = api.client.resolve('/1/SYNC/routes', { ...params, page: 2 });
@@ -64,8 +64,7 @@ describe('When using the Sync route editor v2 endpoints', () => {
     return api
       .customer('SYNC')
       .routes()
-      .withPatternTypes([1, 4])
-      .withEmptyRoutes()
+      .withFilters({ for_route_editor: true })
       .withQuery('Downtown')
       .withPerPage(20)
       .sortedBy('name')

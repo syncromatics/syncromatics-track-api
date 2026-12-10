@@ -56,6 +56,16 @@ class RoutesContext extends PagedContext {
   }
 
   /**
+   * Adds route filters using their API query parameter names.
+   * @param {Object} filters Query filters, for example { for_route_editor: true }
+   * @returns {RoutesContext} Returns itself
+   */
+  withFilters(filters) {
+    Object.assign(this.params, filters);
+    return this;
+  }
+
+  /**
    * Gets the first page of results for this context
    * @returns {Promise} If successful, a page of Route objects
    * @see Route
