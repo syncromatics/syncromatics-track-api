@@ -200,6 +200,42 @@ class Track extends Resource {
   }
 
   /**
+   * Discovers the sign-in method configured for an email domain.
+   * @param {string} domain Email domain to look up
+   * @returns {Promise<string>} Sign-in method returned by Track API
+   */
+  getSignInMethod(domain) {
+    return this.client.get('/1/login/method', { domain })
+      .then(response => response.json())
+      .then(({ method }) => method);
+  }
+
+  /**
+   * Starts Microsoft sign-in for an email address.
+   * @param {string} email Email address to sign in with
+   * @returns {Promise<Object>} Authorization URL, redirect URI, PKCE verifier, and state
+   */
+  startMicrosoftSignIn(email) {
+    return this.client.post('/1/login/microsoft/start', { body: { email } })
+      .then(response => response.json());
+  }
+
+  /**
+   * Completes Microsoft sign-in and returns the Track API session token.
+   * @param {Object} attempt Microsoft sign-in details
+   * @param {string} attempt.email Email address used to start sign-in
+   * @param {string} attempt.code Authorization code from the Microsoft callback
+   * @param {string} attempt.verifier PKCE verifier returned when sign-in started
+   * @returns {Promise<string>} Track API session token
+   */
+  completeMicrosoftSignIn({ email, code, verifier }) {
+    return this.client.post('/1/login/microsoft/complete', {
+      headers: { Accept: 'text/plain' },
+      body: { email, code, verifier },
+    }).then(response => response.text());
+  }
+
+  /**
    * Clears the authentication state internally, effectively "logging out"
    * @returns {Promise} Immediately-resolved promise
    */

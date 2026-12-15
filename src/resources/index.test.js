@@ -14,6 +14,39 @@ import RolesContext from './RolesContext';
 chai.should();
 chai.use(chaiAsPromised);
 
+describe('Microsoft sign-in with the Track API client', () => {
+  afterEach(fetchMock.restore);
+
+  it('should discover the policy, start sign-in, and return the Track API token', async () => {
+    const api = new Track();
+    const domain = 'example.com';
+    const email = `operator@${domain}`;
+    const attempt = {
+      authorization_url: 'https://login.microsoftonline.com/example/authorize',
+      redirect_uri: 'syncmobile://auth',
+      code_verifier: 'verifier',
+      state: 'state',
+    };
+
+    fetchMock
+      .get(api.client.resolve(`/1/login/method?domain=${domain}`), { method: 'microsoft_required' })
+      .post(api.client.resolve('/1/login/microsoft/start'), attempt)
+      .post(api.client.resolve('/1/login/microsoft/complete'), 'track-api-token');
+
+    await api.getSignInMethod(domain).should.become('microsoft_required');
+    await api.startMicrosoftSignIn(email).should.become(attempt);
+    const startBody = await new Response(fetchMock.lastOptions().body).json();
+    startBody.should.deep.equal({ email });
+
+    const completion = { email, code: 'code', verifier: attempt.code_verifier };
+    await api.completeMicrosoftSignIn(completion).should.become('track-api-token');
+    const { body, headers } = fetchMock.lastOptions();
+    headers.Accept.should.equal('text/plain');
+    const completeBody = await new Response(body).json();
+    completeBody.should.deep.equal(completion);
+  });
+});
+
 describe('When unsuccessfully authenticating with the Track API client', () => {
   const api = new Track();
   beforeEach(() => {
